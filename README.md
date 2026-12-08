@@ -83,6 +83,48 @@ is trusted. The installer copies the certificate to
 store to remove the warning. This is the same approach as the Familienplan
 self-signed certificate.
 
+## External NGINX reverse proxy
+
+If NGINX terminates TLS for `nord2gaeste.spdns.eu`, let NGINX proxy directly to
+the Node.js application and disable Caddy:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
+  --domain nord2gaeste.spdns.eu \
+  --no-caddy \
+  --bind-address 10.0.0.177 \
+  --reconfigure
+```
+
+NGINX must pass the original domain as the Host header:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name nord2gaeste.spdns.eu;
+
+    ssl_certificate     /etc/letsencrypt/live/nord2gaeste.spdns.eu/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nord2gaeste.spdns.eu/privkey.pem;
+
+    location / {
+        proxy_pass http://10.0.0.177:3080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+`proxy_set_header Host $host` is required; otherwise login requests are rejected
+by the application's same-origin check. If NGINX runs inside the same LXC, stop
+and disable Caddy first so NGINX can bind port 443:
+
+```bash
+systemctl disable --now caddy
+```
+
 ## Options
 
 ```bash
@@ -95,6 +137,7 @@ self-signed certificate.
 ... --domain parking.example.org
 ... --local                  # Proxmox LXC HTTPS using the container IP
 ... --local-address 192.168.1.50
+... --bind-address 10.0.0.177   # behind external NGINX
 ... --admin-email admin@example.org
 ... --smtp-host mail.example.org
 ... --smtp-port 587

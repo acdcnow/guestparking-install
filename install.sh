@@ -65,6 +65,7 @@ All other options are forwarded to install-debian.sh:
   --domain DOMAIN
   --local                     Proxmox LXC/local HTTPS using the container IP
   --local-address ADDRESS     Local IPv4 address (auto-detected usually)
+  --bind-address ADDRESS      Node.js bind address (use LXC IP behind external NGINX)
   --admin-email EMAIL
   --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
   --smtp-user USER --smtp-from FROM

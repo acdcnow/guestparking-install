@@ -14,6 +14,7 @@ set -Eeuo pipefail
 APP_REPO="${APP_REPO:-acdcnow/guestparking-web}"
 APP_REF="${APP_REF:-main}"
 APP_DIR="${APP_DIR:-/opt/guestparking-web}"
+HTTPS_PORT="${HTTPS_PORT:-443}"
 SCRIPT_URL="${SCRIPT_URL:-https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh}"
 TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 PROBE_ONLY=0
@@ -64,6 +65,7 @@ All other options are forwarded to install-debian.sh:
   --domain DOMAIN
   --local                     Proxmox LXC/local HTTPS using the container IP
   --local-address ADDRESS     Local IPv4 address (auto-detected usually)
+  --https-port PORT           External HTTPS port (default 443; e.g. 8443 if busy)
   --admin-email EMAIL
   --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
   --smtp-user USER --smtp-from FROM
@@ -71,7 +73,7 @@ All other options are forwarded to install-debian.sh:
   --reconfigure
 
 Environment:
-  APP_DIR, DATA_DIR, ENV_DIR, SERVICE_USER, PORT, NODE_MAJOR
+  APP_DIR, DATA_DIR, ENV_DIR, SERVICE_USER, PORT, HTTPS_PORT, NODE_MAJOR
   GH_TOKEN / GITHUB_TOKEN
 
 Token creation:
@@ -95,10 +97,15 @@ while (( $# > 0 )); do
     --local) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     --local-address) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
     --local-address=*) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
+    --https-port) HTTPS_PORT="${2:-}"; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
+    --https-port=*) HTTPS_PORT="${1#*=}"; FORWARD_ARGS+=("$1"); shift ;;
     -h|--help) usage; exit 0 ;;
     *) FORWARD_ARGS+=("$1"); shift ;;
   esac
 done
+
+[[ "$HTTPS_PORT" =~ ^[0-9]+$ ]] || die "--https-port must be a number."
+(( HTTPS_PORT >= 1 && HTTPS_PORT <= 65535 )) || die "--https-port must be between 1 and 65535."
 
 debian_major() {
   [[ -r /etc/debian_version ]] || return 0
@@ -122,7 +129,7 @@ port_process() {
 probe_system() {
   local major p80 p443 ram_mb opt_mb var_mb
   major="$(debian_major)"
-  p443="$(port_process 443 || true)"
+  p443="$(port_process "$HTTPS_PORT" || true)"
   p80="$(port_process 80 || true)"
   ram_mb="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
   opt_mb="$(free_mb /opt)"
@@ -136,7 +143,7 @@ probe_system() {
   kv "Free space /opt" "${opt_mb} MB"
   kv "Free space /var" "${var_mb} MB"
   kv "Node.js" "$(node --version 2>/dev/null || echo 'not installed (will be installed)')"
-  if port_busy 443; then kv "Port 443" "busy (${p443:-unknown})"; else kv "Port 443" "free"; fi
+  if port_busy "$HTTPS_PORT"; then kv "Port $HTTPS_PORT" "busy (${p443:-unknown})"; else kv "Port $HTTPS_PORT" "free"; fi
   if port_busy 80; then kv "Port 80" "busy (${p80:-unknown})"; else kv "Port 80" "free"; fi
 
   local ok=1
@@ -151,11 +158,11 @@ probe_system() {
     warn "systemd is not PID 1. The service cannot be installed here."
     ok=0
   fi
-  if port_busy 443; then
+  if port_busy "$HTTPS_PORT"; then
     if [[ "$p443" == "caddy" ]]; then
-      warn "Port 443 is already served by Caddy. The installer will add a site and reload Caddy."
+      warn "Port $HTTPS_PORT is already served by Caddy. The installer will add a site and reload Caddy."
     else
-      warn "Port 443 is already in use by ${p443:-unknown}. HTTPS cannot be configured until it is free."
+      warn "Port $HTTPS_PORT is already in use by ${p443:-unknown}. Choose another --https-port or stop the service."
       ok=0
     fi
   fi
@@ -318,6 +325,7 @@ if (( DRY_RUN == 1 )); then
   info "Data:        ${DATA_DIR:-/var/lib/guestparking}/state.json"
   info "Environment: ${ENV_DIR:-/etc/guestparking}/guestparking.env"
   info "Service:     ${SERVICE_NAME:-guestparking}.service"
+  info "HTTPS port:  $HTTPS_PORT"
   info "Node.js:     ${NODE_MAJOR:-22}"
   info "Installer options: ${FORWARD_ARGS[*]:-none}"
   exit 0

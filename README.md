@@ -83,48 +83,30 @@ is trusted. The installer copies the certificate to
 store to remove the warning. This is the same approach as the Familienplan
 self-signed certificate.
 
-## External NGINX reverse proxy
+## NGINX Proxy Manager UI (simplest)
 
-NGINX can terminate the public certificate for `nord2gaeste.spdns.eu` and proxy
-to the LXC on port 443. Configure the LXC in proxy mode:
+NGINX only needs a normal proxy host in the UI. Install the application in
+external-proxy mode:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
-  --proxy-domain nord2gaeste.spdns.eu \
-  --local-address 10.0.0.177 \
-  --reconfigure
+  --external-proxy nord2gaeste.spdns.eu
 ```
 
-This keeps Caddy on LXC port 443 with a self-signed backend certificate for the
-domain and IP, and sets the application URL to `https://nord2gaeste.spdns.eu`.
+Then create the proxy host in the NGINX UI:
 
-NGINX must send the domain as both SNI and Host, and skip verification of the
-backend's self-signed certificate:
+| Field | Value |
+| --- | --- |
+| Domain Names | `nord2gaeste.spdns.eu` |
+| Scheme | `http` |
+| Forward Hostname/IP | `10.0.0.177` |
+| Forward Port | `3080` |
+| Websockets Support | optional |
+| SSL | Request a certificate, enable Force SSL |
 
-```nginx
-server {
-    listen 443 ssl http2;
-    server_name nord2gaeste.spdns.eu;
-
-    ssl_certificate     /etc/letsencrypt/live/nord2gaeste.spdns.eu/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/nord2gaeste.spdns.eu/privkey.pem;
-
-    location / {
-        proxy_pass https://10.0.0.177:443;
-        proxy_ssl_server_name on;
-        proxy_ssl_name nord2gaeste.spdns.eu;
-        proxy_ssl_verify off;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-`proxy_ssl_name` is required because Caddy selects the certificate and site by
-the domain name; without it the TLS handshake fails with `unrecognized_name`.
+No NGINX configuration file is needed. The application runs on
+`http://10.0.0.177:3080`; NGINX terminates HTTPS with the domain certificate and
+sets `PUBLIC_URL=https://nord2gaeste.spdns.eu` for email links and cookies.
 
 ## Options
 
@@ -138,6 +120,7 @@ the domain name; without it the TLS handshake fails with `unrecognized_name`.
 ... --domain parking.example.org
 ... --local                  # Proxmox LXC HTTPS using the container IP
 ... --local-address 192.168.1.50
+... --external-proxy nord2gaeste.spdns.eu   # NGINX UI terminates TLS
 ... --bind-address 10.0.0.177   # behind external NGINX
 ... --admin-email admin@example.org
 ... --smtp-host mail.example.org

@@ -22,6 +22,7 @@ DRY_RUN=0
 UPDATE_ONLY=0
 LOCAL_REQUESTED=0
 PROXY_REQUESTED=0
+EXTERNAL_PROXY_REQUESTED=0
 FORWARD_ARGS=()
 WORK_DIR=""
 SRC=""
@@ -67,6 +68,7 @@ All other options are forwarded to install-debian.sh:
   --local                     Proxmox LXC/local HTTPS using the container IP
   --local-address ADDRESS     Local IPv4 address (auto-detected usually)
   --proxy-domain DOMAIN       NGINX terminates TLS; Caddy stays on LXC port 443
+  --external-proxy DOMAIN     NGINX UI terminates TLS and targets http://<lxc-ip>:3080
   --bind-address ADDRESS      Node.js bind address (use LXC IP behind external NGINX)
   --admin-email EMAIL
   --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
@@ -101,6 +103,8 @@ while (( $# > 0 )); do
     --local-address=*) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     --proxy-domain) PROXY_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
     --proxy-domain=*) PROXY_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
+    --external-proxy) EXTERNAL_PROXY_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
+    --external-proxy=*) EXTERNAL_PROXY_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     --https-port) HTTPS_PORT="${2:-}"; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
     --https-port=*) HTTPS_PORT="${1#*=}"; FORWARD_ARGS+=("$1"); shift ;;
     -h|--help) usage; exit 0 ;;
@@ -150,6 +154,10 @@ probe_system() {
   if port_busy "$HTTPS_PORT"; then kv "Port $HTTPS_PORT" "busy (${p443:-unknown})"; else kv "Port $HTTPS_PORT" "free"; fi
   if port_busy 80; then kv "Port 80" "busy (${p80:-unknown})"; else kv "Port 80" "free"; fi
 
+  if (( EXTERNAL_PROXY_REQUESTED == 1 )); then
+    kv "Proxy mode" "NGINX UI -> http://<lxc-ip>:3080"
+  fi
+
   local ok=1
   if [[ -z "$major" ]]; then
     warn "No Debian detected. This installer targets Debian 12/13 and Ubuntu."
@@ -162,7 +170,7 @@ probe_system() {
     warn "systemd is not PID 1. The service cannot be installed here."
     ok=0
   fi
-  if port_busy "$HTTPS_PORT"; then
+  if (( EXTERNAL_PROXY_REQUESTED == 0 )) && port_busy "$HTTPS_PORT"; then
     if [[ "$p443" == "caddy" ]]; then
       warn "Port $HTTPS_PORT is already served by Caddy. The installer will add a site and reload Caddy."
     else
@@ -170,7 +178,7 @@ probe_system() {
       ok=0
     fi
   fi
-  if (( LOCAL_REQUESTED == 0 && PROXY_REQUESTED == 0 )) && port_busy 80; then
+  if (( LOCAL_REQUESTED == 0 && PROXY_REQUESTED == 0 && EXTERNAL_PROXY_REQUESTED == 0 )) && port_busy 80; then
     if [[ "$p80" == "caddy" ]]; then
       warn "Port 80 is already served by Caddy. Public HTTPS can reuse it."
     else

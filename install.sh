@@ -65,7 +65,6 @@ All other options are forwarded to install-debian.sh:
   --domain DOMAIN
   --local                     Proxmox LXC/local HTTPS using the container IP
   --local-address ADDRESS     Local IPv4 address (auto-detected usually)
-  --https-port PORT           External HTTPS port (default 443; e.g. 8443 if busy)
   --admin-email EMAIL
   --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
   --smtp-user USER --smtp-from FROM
@@ -162,7 +161,7 @@ probe_system() {
     if [[ "$p443" == "caddy" ]]; then
       warn "Port $HTTPS_PORT is already served by Caddy. The installer will add a site and reload Caddy."
     else
-      warn "Port $HTTPS_PORT is already in use by ${p443:-unknown}. Choose another --https-port or stop the service."
+      warn \"Port $HTTPS_PORT is already in use by ${p443:-unknown}. Free port 443 (or the selected HTTPS port) before installing.\"
       ok=0
     fi
   fi

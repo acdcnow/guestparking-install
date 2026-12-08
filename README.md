@@ -68,14 +68,14 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-ins
 The installer auto-detects the first non-loopback IPv4 address. Override it with
 `--local-address 192.168.1.50`. The URL is `https://192.168.1.50/`.
 
-If port 443 is already used by another service, choose another HTTPS port:
+The server must expose HTTPS on **port 443**. If the probe reports the port as
+busy, find the owner and stop or move that service first:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
-  --local --https-port 8443
+ss -ltnp | grep -E ':(80|443)\b'
 ```
 
-The URL then becomes `https://192.168.1.50:8443/`.
+If the owner is `caddy`, the installer can add another site and reload Caddy.
 
 The first browser visit shows a certificate warning until the local CA is
 trusted. The installer copies the CA to
@@ -95,7 +95,6 @@ self-signed certificate.
 ... --domain parking.example.org
 ... --local                  # Proxmox LXC HTTPS using the container IP
 ... --local-address 192.168.1.50
-... --https-port 8443         # use another external HTTPS port
 ... --admin-email admin@example.org
 ... --smtp-host mail.example.org
 ... --smtp-port 587

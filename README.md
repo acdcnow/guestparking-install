@@ -1,0 +1,129 @@
+# Seepark Vösendorf Nord II · Gästeparkplatzfinder installer
+
+One command in a Debian 12/13 LXC container or Debian/Ubuntu server:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)"
+```
+
+The installer downloads the application from the private source repository
+`acdcnow/guestparking-web`, installs Node.js and Caddy, creates the service
+account and private data directories, configures the systemd service and HTTPS
+virtual host, enables firewall ports when UFW is active, and runs a health check.
+
+## Requirements
+
+| Item | Requirement |
+| --- | --- |
+| System | Debian 12/13 or Ubuntu, x86_64 or arm64 |
+| Init | `systemd` as PID 1 |
+| Rights | `root` inside the container/server |
+| Network | Internet access to Debian/NodeSource/Caddy/GitHub |
+| Disk | About 500 MB free in `/opt` and `/var` |
+| Ports | 80 and 443 free for Caddy |
+| Domain | A DNS name pointing to the server, e.g. `parking.example.org` |
+| SMTP | An SMTP account for password and booking emails |
+
+Check the system first without changing anything:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" --probe
+```
+
+## Private source token
+
+The application repository is private. The installer asks once for a GitHub
+fine-grained token and checks access before downloading. The token is only used
+for the download and is never stored.
+
+Create it once:
+
+1. Open <https://github.com/settings/personal-access-tokens> → **Fine-grained tokens**.
+2. Name it, for example, `guestparking-installer`.
+3. **Repository access** → **Only select repositories** → `acdcnow/guestparking-web`.
+4. **Repository permissions** → **Contents: Read-only**.
+5. Generate the token and copy the value (starts with `github_pat_`).
+
+Alternatively set `GH_TOKEN` or `GITHUB_TOKEN`:
+
+```bash
+export GH_TOKEN=github_pat_xxx
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
+  --domain parking.example.org
+```
+
+Fine-grained tokens return `404` for repositories they do not include. The
+installer checks this and prints the required token settings.
+
+## Options
+
+```bash
+... --probe                  # check the system only
+... --dry-run                # show the plan without changes
+... --update                 # update code, keep data and configuration
+... --token <PAT>            # provide the token directly
+... --repo owner/name        # use another source repository
+... --ref main               # use another branch/tag
+... --domain parking.example.org
+... --admin-email admin@example.org
+... --smtp-host mail.example.org
+... --smtp-port 587
+... --smtp-secure 0
+... --smtp-user seepark@example.org
+... --smtp-from 'Seepark <seepark@example.org>'
+... --no-caddy               # skip Caddy when another reverse proxy is used
+... --reconfigure            # rewrite /etc/guestparking/guestparking.env
+... --help
+```
+
+The `SMTP_PASSWORD` is prompted without echoing. It can be provided
+non-interactively:
+
+```bash
+sudo -E GH_TOKEN=github_pat_xxx SMTP_PASSWORD='smtp-password' \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
+  --domain parking.example.org \
+  --admin-email admin@example.org \
+  --smtp-host mail.example.org \
+  --smtp-user seepark@example.org \
+  --smtp-from 'Seepark <seepark@example.org>'
+```
+
+## After installation
+
+The installer prints the public URL. Initial admin login:
+
+- Username: `admin`
+- Password: `maxhpcs`
+
+Change the password immediately after the first sign-in. The admin area also
+contains database export/import and the automatic 14-day cleanup.
+
+Service commands:
+
+```bash
+systemctl status guestparking
+journalctl -u guestparking -n 60 --no-pager
+systemctl restart guestparking
+```
+
+Caddy obtains and renews the HTTPS certificate automatically. DNS for the
+chosen domain must point to the server and inbound TCP ports 80/443 must be
+reachable.
+
+## Troubleshooting
+
+| Symptom | Solution |
+| --- | --- |
+| `Run this installer as root` | Run it inside the container/server as `root`. |
+| `systemd is not running` | Use a normal Debian/Ubuntu LXC or VM, not a plain Docker container. |
+| `The GitHub token cannot access ...` (404) | Add `acdcnow/guestparking-web` to the fine-grained token and set Contents read-only. |
+| `The GitHub token is invalid or expired` (401) | Create a new token. |
+| Ports 80/443 busy | Stop the conflicting service or use `--no-caddy` with an existing reverse proxy. |
+| Node.js installation fails | Retry, or check access to `deb.nodesource.com`. |
+| Health check fails | Run `journalctl -u guestparking -n 60 --no-pager` and check `/etc/guestparking/guestparking.env`. |
+
+## Files
+
+- `install.sh` — one-command installer.
+- Application source: private repository `acdcnow/guestparking-web`.

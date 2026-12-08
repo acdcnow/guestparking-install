@@ -161,7 +161,7 @@ probe_system() {
     if [[ "$p443" == "caddy" ]]; then
       warn "Port $HTTPS_PORT is already served by Caddy. The installer will add a site and reload Caddy."
     else
-      warn \"Port $HTTPS_PORT is already in use by ${p443:-unknown}. Free port 443 (or the selected HTTPS port) before installing.\"
+      warn "Port $HTTPS_PORT is already in use by ${p443:-unknown}. Free port 443 (or the selected HTTPS port) before installing."
       ok=0
     fi
   fi

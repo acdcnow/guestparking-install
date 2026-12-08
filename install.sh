@@ -21,6 +21,7 @@ PROBE_ONLY=0
 DRY_RUN=0
 UPDATE_ONLY=0
 LOCAL_REQUESTED=0
+PROXY_REQUESTED=0
 FORWARD_ARGS=()
 WORK_DIR=""
 SRC=""
@@ -65,6 +66,7 @@ All other options are forwarded to install-debian.sh:
   --domain DOMAIN
   --local                     Proxmox LXC/local HTTPS using the container IP
   --local-address ADDRESS     Local IPv4 address (auto-detected usually)
+  --proxy-domain DOMAIN       NGINX terminates TLS; Caddy stays on LXC port 443
   --bind-address ADDRESS      Node.js bind address (use LXC IP behind external NGINX)
   --admin-email EMAIL
   --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
@@ -97,6 +99,8 @@ while (( $# > 0 )); do
     --local) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     --local-address) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
     --local-address=*) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
+    --proxy-domain) PROXY_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
+    --proxy-domain=*) PROXY_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     --https-port) HTTPS_PORT="${2:-}"; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
     --https-port=*) HTTPS_PORT="${1#*=}"; FORWARD_ARGS+=("$1"); shift ;;
     -h|--help) usage; exit 0 ;;
@@ -166,7 +170,7 @@ probe_system() {
       ok=0
     fi
   fi
-  if (( LOCAL_REQUESTED == 0 )) && port_busy 80; then
+  if (( LOCAL_REQUESTED == 0 && PROXY_REQUESTED == 0 )) && port_busy 80; then
     if [[ "$p80" == "caddy" ]]; then
       warn "Port 80 is already served by Caddy. Public HTTPS can reuse it."
     else

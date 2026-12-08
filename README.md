@@ -85,18 +85,21 @@ self-signed certificate.
 
 ## External NGINX reverse proxy
 
-If NGINX terminates TLS for `nord2gaeste.spdns.eu`, let NGINX proxy directly to
-the Node.js application and disable Caddy:
+NGINX can terminate the public certificate for `nord2gaeste.spdns.eu` and proxy
+to the LXC on port 443. Configure the LXC in proxy mode:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
-  --domain nord2gaeste.spdns.eu \
-  --no-caddy \
-  --bind-address 10.0.0.177 \
+  --proxy-domain nord2gaeste.spdns.eu \
+  --local-address 10.0.0.177 \
   --reconfigure
 ```
 
-NGINX must pass the original domain as the Host header:
+This keeps Caddy on LXC port 443 with a self-signed backend certificate for the
+domain and IP, and sets the application URL to `https://nord2gaeste.spdns.eu`.
+
+NGINX must send the domain as both SNI and Host, and skip verification of the
+backend's self-signed certificate:
 
 ```nginx
 server {
@@ -107,7 +110,10 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/nord2gaeste.spdns.eu/privkey.pem;
 
     location / {
-        proxy_pass http://10.0.0.177:3080;
+        proxy_pass https://10.0.0.177:443;
+        proxy_ssl_server_name on;
+        proxy_ssl_name nord2gaeste.spdns.eu;
+        proxy_ssl_verify off;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -117,13 +123,8 @@ server {
 }
 ```
 
-`proxy_set_header Host $host` is required; otherwise login requests are rejected
-by the application's same-origin check. If NGINX runs inside the same LXC, stop
-and disable Caddy first so NGINX can bind port 443:
-
-```bash
-systemctl disable --now caddy
-```
+`proxy_ssl_name` is required because Caddy selects the certificate and site by
+the domain name; without it the TLS handshake fails with `unrecognized_name`.
 
 ## Options
 

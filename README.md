@@ -58,7 +58,7 @@ installer checks this and prints the required token settings.
 ## Proxmox LXC with local HTTPS
 
 If the LXC has no public DNS name, use local mode. Caddy serves HTTPS for the
-container's LAN IP with its own local CA:
+container's LAN IP with a locally generated self-signed certificate:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
@@ -77,8 +77,8 @@ ss -ltnp | grep -E ':(80|443)\b'
 
 If the owner is `caddy`, the installer can add another site and reload Caddy.
 
-The first browser visit shows a certificate warning until the local CA is
-trusted. The installer copies the CA to
+The first browser visit shows a certificate warning until the local certificate
+is trusted. The installer copies the certificate to
 `/etc/guestparking/guestparking-local-ca.crt`; import it into the client trust
 store to remove the warning. This is the same approach as the Familienplan
 self-signed certificate.

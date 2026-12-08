@@ -20,8 +20,8 @@ virtual host, enables firewall ports when UFW is active, and runs a health check
 | Rights | `root` inside the container/server |
 | Network | Internet access to Debian/NodeSource/Caddy/GitHub |
 | Disk | About 500 MB free in `/opt` and `/var` |
-| Ports | 80 and 443 free for Caddy |
-| Domain | A DNS name pointing to the server, e.g. `parking.example.org` |
+| Ports | 80 and 443 free for Caddy; local LXC mode needs 443 |
+| Address | A public DNS name, or `--local` for the LXC LAN IPv4 address |
 | SMTP | An SMTP account for password and booking emails |
 
 Check the system first without changing anything:
@@ -55,6 +55,25 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-ins
 Fine-grained tokens return `404` for repositories they do not include. The
 installer checks this and prints the required token settings.
 
+## Proxmox LXC with local HTTPS
+
+If the LXC has no public DNS name, use local mode. Caddy serves HTTPS for the
+container's LAN IP with its own local CA:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
+  --local
+```
+
+The installer auto-detects the first non-loopback IPv4 address. Override it with
+`--local-address 192.168.1.50`. The URL is `https://192.168.1.50/`.
+
+The first browser visit shows a certificate warning until the local CA is
+trusted. The installer copies the CA to
+`/etc/guestparking/guestparking-local-ca.crt`; import it into the client trust
+store to remove the warning. This is the same approach as the Familienplan
+self-signed certificate.
+
 ## Options
 
 ```bash
@@ -65,6 +84,8 @@ installer checks this and prints the required token settings.
 ... --repo owner/name        # use another source repository
 ... --ref main               # use another branch/tag
 ... --domain parking.example.org
+... --local                  # Proxmox LXC HTTPS using the container IP
+... --local-address 192.168.1.50
 ... --admin-email admin@example.org
 ... --smtp-host mail.example.org
 ... --smtp-port 587

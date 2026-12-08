@@ -19,6 +19,7 @@ TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 PROBE_ONLY=0
 DRY_RUN=0
 UPDATE_ONLY=0
+LOCAL_REQUESTED=0
 FORWARD_ARGS=()
 WORK_DIR=""
 SRC=""
@@ -91,6 +92,9 @@ while (( $# > 0 )); do
     --repo=*) APP_REPO="${1#*=}"; shift ;;
     --ref) APP_REF="${2:-}"; shift 2 ;;
     --ref=*) APP_REF="${1#*=}"; shift ;;
+    --local) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
+    --local-address) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1" "${2:-}"); shift 2 ;;
+    --local-address=*) LOCAL_REQUESTED=1; FORWARD_ARGS+=("$1"); shift ;;
     -h|--help) usage; exit 0 ;;
     *) FORWARD_ARGS+=("$1"); shift ;;
   esac
@@ -109,20 +113,31 @@ port_busy() {
   ss -H -tln 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$1$"
 }
 
+port_process() {
+  ss -H -ltnp 2>/dev/null \
+    | awk -v port=":$1" '$4 ~ port"$" {print; exit}' \
+    | sed -n 's/.*users:(("\([^"]*\)".*/\1/p'
+}
+
 probe_system() {
-  local major
+  local major p80 p443 ram_mb opt_mb var_mb
   major="$(debian_major)"
+  p443="$(port_process 443 || true)"
+  p80="$(port_process 80 || true)"
+  ram_mb="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
+  opt_mb="$(free_mb /opt)"
+  var_mb="$(free_mb /var)"
   printf '\n\033[1;36m== System check: is this system suitable?\033[0m\n'
   kv "Debian" "${major:-unknown} ($(cat /etc/debian_version 2>/dev/null || echo '?'))"
   kv "Architecture" "$(dpkg --print-architecture 2>/dev/null || uname -m)"
   kv "Kernel" "$(uname -r)"
   kv "systemd" "$(systemctl --version 2>/dev/null | head -n 1 || echo 'missing')"
-  kv "RAM total" "$(awk '/MemTotal/ {printf "%d MB", $2/1024}' /proc/meminfo 2>/dev/null || echo '?')"
-  kv "Free space /opt" "$(free_mb /opt) MB"
-  kv "Free space /var" "$(free_mb /var) MB"
+  kv "RAM total" "${ram_mb} MB"
+  kv "Free space /opt" "${opt_mb} MB"
+  kv "Free space /var" "${var_mb} MB"
   kv "Node.js" "$(node --version 2>/dev/null || echo 'not installed (will be installed)')"
-  if port_busy 443; then kv "Port 443" "busy"; else kv "Port 443" "free"; fi
-  if port_busy 80; then kv "Port 80" "busy"; else kv "Port 80" "free"; fi
+  if port_busy 443; then kv "Port 443" "busy (${p443:-unknown})"; else kv "Port 443" "free"; fi
+  if port_busy 80; then kv "Port 80" "busy (${p80:-unknown})"; else kv "Port 80" "free"; fi
 
   local ok=1
   if [[ -z "$major" ]]; then
@@ -136,9 +151,30 @@ probe_system() {
     warn "systemd is not PID 1. The service cannot be installed here."
     ok=0
   fi
-  if [[ "$(free_mb /opt)" =~ ^[0-9]+$ ]] && (( $(free_mb /opt) < 500 )); then
+  if port_busy 443; then
+    if [[ "$p443" == "caddy" ]]; then
+      warn "Port 443 is already served by Caddy. The installer will add a site and reload Caddy."
+    else
+      warn "Port 443 is already in use by ${p443:-unknown}. HTTPS cannot be configured until it is free."
+      ok=0
+    fi
+  fi
+  if (( LOCAL_REQUESTED == 0 )) && port_busy 80; then
+    if [[ "$p80" == "caddy" ]]; then
+      warn "Port 80 is already served by Caddy. Public HTTPS can reuse it."
+    else
+      warn "Port 80 is already in use by ${p80:-unknown}. Public-domain HTTPS needs port 80; for a local Proxmox LXC use --local, which only needs 443."
+      ok=0
+    fi
+  fi
+  if [[ "$opt_mb" =~ ^[0-9]+$ ]] && (( opt_mb < 500 )); then
     warn "Less than 500 MB free in /opt."
     ok=0
+  elif [[ "$opt_mb" =~ ^[0-9]+$ ]] && (( opt_mb < 1024 )); then
+    warn "Less than 1 GB free in /opt; the install may be tight but should fit."
+  fi
+  if [[ "$ram_mb" =~ ^[0-9]+$ ]] && (( ram_mb < 768 )); then
+    warn "${ram_mb} MB RAM is tight for Node.js, Caddy, and npm. 1 GB or more is recommended; add swap if needed."
   fi
   printf '\n'
   if (( ok == 1 )); then

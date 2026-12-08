@@ -140,7 +140,7 @@ reachable.
 | `systemd is not running` | Use a normal Debian/Ubuntu LXC or VM, not a plain Docker container. |
 | `The GitHub token cannot access ...` (404) | Add `acdcnow/guestparking-web` to the fine-grained token and set Contents read-only. |
 | `The GitHub token is invalid or expired` (401) | Create a new token. |
-| Ports 80/443 busy | Stop the conflicting service or use `--no-caddy` with an existing reverse proxy. |
+| Ports 80/443 busy | Run `ss -ltnp \\| grep -E ':(80\\|443)\\b'`. If the owner is `caddy`, the installer can add another site and reload it. Otherwise stop the conflicting service or use `--no-caddy` with an existing reverse proxy. |\n| 512 MB RAM warning | The app can run, but 1 GB RAM or a small swap file is recommended for npm/Node.js. |
 | Node.js installation fails | Retry, or check access to `deb.nodesource.com`. |
 | Health check fails | Run `journalctl -u guestparking -n 60 --no-pager` and check `/etc/guestparking/guestparking.env`. |
 

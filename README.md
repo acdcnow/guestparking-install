@@ -22,7 +22,7 @@ virtual host, enables firewall ports when UFW is active, and runs a health check
 | Disk | About 500 MB free in `/opt` and `/var` |
 | Ports | 80 and 443 free for Caddy; local LXC mode needs 443 |
 | Address | A public DNS name, or `--local` for the LXC LAN IPv4 address |
-| SMTP | An SMTP account for password and booking emails |
+| SMTP | Configured after installation in **Admin → Email / SMTP** |
 
 Check the system first without changing anything:
 
@@ -123,28 +123,14 @@ sets `PUBLIC_URL=https://nord2gaeste.spdns.eu` for email links and cookies.
 ... --external-proxy nord2gaeste.spdns.eu   # NGINX UI terminates TLS
 ... --bind-address 10.0.0.177   # behind external NGINX
 ... --admin-email admin@example.org
-... --smtp-host mail.example.org
-... --smtp-port 587
-... --smtp-secure 0
-... --smtp-user seepark@example.org
-... --smtp-from 'Seepark <seepark@example.org>'
 ... --no-caddy               # skip Caddy when another reverse proxy is used
 ... --reconfigure            # rewrite /etc/guestparking/guestparking.env
 ... --help
 ```
 
-The `SMTP_PASSWORD` is prompted without echoing. It can be provided
-non-interactively:
-
-```bash
-sudo -E GH_TOKEN=github_pat_xxx SMTP_PASSWORD='smtp-password' \
-  bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/install.sh)" \
-  --domain parking.example.org \
-  --admin-email admin@example.org \
-  --smtp-host mail.example.org \
-  --smtp-user seepark@example.org \
-  --smtp-from 'Seepark <seepark@example.org>'
-```
+The installer never asks for SMTP details and never writes SMTP credentials to
+the environment file. After installation, sign in as `admin` and configure mail
+under **Admin → Email / SMTP**.
 
 ## After installation
 
@@ -153,8 +139,11 @@ The installer prints the public URL. Initial admin login:
 - Username: `admin`
 - Password: `maxhpcs`
 
-Change the password immediately after the first sign-in. The admin area also
-contains database export/import and the automatic 14-day cleanup.
+Change the password immediately after the first sign-in. Then open
+**Email / SMTP** in the admin area and enter the mail server, username,
+password, and From address. Use **Send test email** before relying on password
+and booking notifications. The admin area also contains database export/import
+and the automatic 14-day cleanup.
 
 Service commands:
 

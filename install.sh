@@ -71,14 +71,15 @@ All other options are forwarded to install-debian.sh:
   --external-proxy DOMAIN     NGINX UI terminates TLS and targets http://<lxc-ip>:3080
   --bind-address ADDRESS      Node.js bind address (use LXC IP behind external NGINX)
   --admin-email EMAIL
-  --smtp-host HOST --smtp-port PORT --smtp-secure 0|1
-  --smtp-user USER --smtp-from FROM
   --no-caddy
   --reconfigure
 
 Environment:
   APP_DIR, DATA_DIR, ENV_DIR, SERVICE_USER, PORT, HTTPS_PORT, NODE_MAJOR
   GH_TOKEN / GITHUB_TOKEN
+
+SMTP is not requested by this installer. After installation, sign in as admin
+and configure the mail account under Admin > Email / SMTP.
 
 Token creation:
   https://github.com/settings/personal-access-tokens

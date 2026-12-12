@@ -162,7 +162,7 @@ reachable.
 Update an existing installation with the public update helper:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/update.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/refs/heads/main/update.sh)"
 ```
 
 The same command works for a Proxmox LXC container with local HTTPS; do not pass

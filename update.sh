@@ -3,7 +3,7 @@
 # One-command update for an existing Seepark Vösendorf Nord II installation.
 #
 # Run inside the Debian/Ubuntu LXC container or server as root:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/update.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/refs/heads/main/update.sh)"
 #
 # Data, configuration, and the encryption key are preserved. Only application
 # files are replaced. The same helper is shipped as /opt/guestparking-web/update.sh
@@ -26,7 +26,7 @@ usage() {
   cat <<'TEXT'
 Seepark Vösendorf Nord II · one-command update
 
-  bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/update.sh)"
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/refs/heads/main/update.sh)"
 
 Options:
   --token <PAT>       GitHub token (otherwise $GH_TOKEN / $GITHUB_TOKEN or prompt)

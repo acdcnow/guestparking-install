@@ -81,6 +81,10 @@ Environment:
 SMTP is not requested by this installer. After installation, sign in as admin
 and configure the mail account under Admin > Email / SMTP.
 
+Update an existing installation with:
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/update.sh)"
+or, inside the container, with: sudo guestparking-update
+
 Token creation:
   https://github.com/settings/personal-access-tokens
   Repository access: Only select repositories -> acdcnow/guestparking-web

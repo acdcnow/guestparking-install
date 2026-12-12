@@ -157,6 +157,33 @@ Caddy obtains and renews the HTTPS certificate automatically. DNS for the
 chosen domain must point to the server and inbound TCP ports 80/443 must be
 reachable.
 
+## Updating
+
+Update an existing installation with the public update helper:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/acdcnow/guestparking-install/main/update.sh)"
+```
+
+The same command works for a Proxmox LXC container with local HTTPS; do not pass
+`--local` again. Data, configuration, and the encryption key are preserved.
+After the first installation, the helper is also available inside the container:
+
+```bash
+sudo guestparking-update
+```
+
+Useful options:
+
+```bash
+... --token <PAT>            # GitHub token
+... --repo owner/name        # alternate source repository
+... --ref main               # branch or tag
+... --dry-run                # show the update plan only
+```
+
+The update helper is <https://github.com/acdcnow/guestparking-install/blob/main/update.sh>.
+
 ## Troubleshooting
 
 | Symptom | Solution |
